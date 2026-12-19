@@ -1,6 +1,7 @@
 body {
   margin: 0;
-  background: #f3f4f6;
-  color: #1f2937;
+  background: var(--bg);
+  color: var(--text);
   font-family: Arial, sans-serif;
+  transition: background 0.2s, color 0.2s;
 }

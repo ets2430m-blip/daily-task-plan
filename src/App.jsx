@@ -15,7 +15,29 @@ const loadTasks = () => {
   }
 }
 
+const loadTheme = () => {
+  const saved = localStorage.getItem('theme')
+  if (saved) return saved
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
+
+// минуты от полуночи до текущего момента
+const getNow = () => {
+  const d = new Date()
+  return d.getHours() * 60 + d.getMinutes()
+}
+
 const formatTime = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`
+
+// 90 -> "1 ч 30 мин", 60 -> "1 ч", 45 -> "45 мин"
+const formatDuration = m => {
+  const h = Math.floor(m / 60)
+  const r = m % 60
+  const parts = []
+  if (h > 0) parts.push(`${h} ч`)
+  if (r > 0) parts.push(`${r} мин`)
+  return parts.length ? parts.join(' ') : '0 мин'
+}
 
 // округление до 5 минут
 const snap = m => Math.round(m / 5) * 5
@@ -103,7 +125,12 @@ function App() {
   const [color, setColor] = useState('')
 
   const [message, setMessage] = useState('')
-  const [overTrash, setOverTrash] = useState(false)
+  const [theme, setTheme] = useState(loadTheme)
+  const [now, setNow] = useState(getNow)
+
+  // перетаскивание: идёт ли оно сейчас и над какой зоной курсор
+  const [dragging, setDragging] = useState(false)
+  const [dragTarget, setDragTarget] = useState(null)
 
   const timelineRef = useRef(null)
   const resizingRef = useRef(false)
@@ -113,9 +140,21 @@ function App() {
     localStorage.setItem('tasks', JSON.stringify(tasks))
   }, [tasks])
 
-  // при открытии страницы прокручиваем шкалу на 8:00
+  // применяем тему и запоминаем выбор
   useEffect(() => {
-    timelineRef.current.scrollTop = 8 * 60
+    document.documentElement.dataset.theme = theme
+    localStorage.setItem('theme', theme)
+  }, [theme])
+
+  // красная линия: обновляем текущее время каждые 30 секунд
+  useEffect(() => {
+    const id = setInterval(() => setNow(getNow()), 30000)
+    return () => clearInterval(id)
+  }, [])
+
+  // при открытии страницы прокручиваем шкалу к текущему времени
+  useEffect(() => {
+    timelineRef.current.scrollTop = Math.max(0, getNow() - 120)
   }, [])
 
   const showMessage = text => {
@@ -160,6 +199,29 @@ function App() {
     ))
   }
 
+  // ===== перетаскивание =====
+  // setTimeout нужен, чтобы браузер успел начать перетаскивание до перерисовки
+  const startDrag = () => setTimeout(() => setDragging(true), 0)
+
+  const endDrag = () => {
+    setDragging(false)
+    setDragTarget(null)
+  }
+
+  // общие обработчики для зон, куда можно бросить задачу
+  const zoneProps = name => ({
+    onDragOver: e => {
+      e.preventDefault()
+      setDragTarget(name)
+    },
+    onDragLeave: e => {
+      if (!e.currentTarget.contains(e.relatedTarget)) setDragTarget(null)
+    }
+  })
+
+  const zoneClass = (base, name) =>
+    `${base} ${dragging ? 'droppable' : ''} ${dragTarget === name ? 'over' : ''}`
+
   // растягивание задачи за верхний или нижний край
   const startResize = (e, task, edge) => {
     e.preventDefault()
@@ -201,6 +263,8 @@ function App() {
 
   // сброс на шкалу
   const handleDropToTimeline = e => {
+    endDrag()
+
     const id = Number(e.dataTransfer.getData('text/plain'))
     const offset = Number(e.dataTransfer.getData('offset'))
     const task = tasks.find(t => t.id === id)
@@ -224,6 +288,7 @@ function App() {
 
   // сброс обратно в очередь
   const handleDropToQueue = e => {
+    endDrag()
     const id = Number(e.dataTransfer.getData('text/plain'))
     setTasks(tasks.map(t =>
       t.id === id ? { ...t, start: null, done: false } : t
@@ -232,151 +297,180 @@ function App() {
 
   // сброс в корзину
   const handleDropToTrash = e => {
+    endDrag()
     const id = Number(e.dataTransfer.getData('text/plain'))
     deleteTask(id)
-    setOverTrash(false)
   }
 
   const queue = tasks.filter(task => task.start === null)
   const scheduled = tasks.filter(task => task.start !== null)
   const hours = Array.from({ length: 24 }, (_, i) => i)
 
+  // сводка
+  const plannedMinutes = scheduled.reduce((sum, task) => sum + task.minutes, 0)
+  const doneCount = tasks.filter(task => task.done).length
+
   return (
-    <div className="layout">
-      <aside className="panel form">
-        <h2>Новая задача</h2>
-
-        <label>
-          Название
-          <input
-            value={title}
-            onChange={e => setTitle(e.target.value)}
-            onKeyDown={e => e.key === 'Enter' && addTask()}
-            placeholder="Например, покормить кота"
-          />
-        </label>
-
-        <div className="field">
-          <span>Длительность</span>
-          <div className="wheels">
-            <Wheel value={hh} options={HOURS} onChange={setHh} label="ч" />
-            <Wheel value={mm} options={MINUTES} onChange={setMm} label="мин" />
-          </div>
-        </div>
-
-        <div className="field">
-          <span>Важность</span>
-          <div className="colors">
-            <button
-              className={color === 'red' ? 'pick red active' : 'pick red'}
-              onClick={() => setColor('red')}
-            >
-              Важно
-            </button>
-            <button
-              className={color === 'yellow' ? 'pick yellow active' : 'pick yellow'}
-              onClick={() => setColor('yellow')}
-            >
-              Средне
-            </button>
-            <button
-              className={color === 'green' ? 'pick green active' : 'pick green'}
-              onClick={() => setColor('green')}
-            >
-              Не спешить
-            </button>
-          </div>
-        </div>
-
-        <div className="actions">
-          <button className="primary" onClick={addTask}>Добавить</button>
-          <button className="secondary" onClick={clearForm}>Очистить</button>
-        </div>
-      </aside>
-
-      <main className="panel board">
-        {message && <div className="toast">{message}</div>}
-
-        <div
-          className="timeline"
-          ref={timelineRef}
-          onDragOver={e => e.preventDefault()}
-          onDrop={handleDropToTimeline}
+    <div className="app">
+      <header className="topbar">
+        <h1>Планировщик дня</h1>
+        <p className="summary">
+          Запланировано: <b>{formatDuration(plannedMinutes)}</b>
+          {' · '}
+          Выполнено: <b>{doneCount} из {tasks.length}</b>
+        </p>
+        <button
+          className="theme-btn"
+          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          title="Сменить тему"
         >
-          {hours.map(hour => (
-            <div key={hour} className="hour">
-              {hour}:00
+          {theme === 'dark' ? '☀️' : '🌙'}
+        </button>
+      </header>
+
+      <div className="layout">
+        <aside className="panel form">
+          <h2>Новая задача</h2>
+
+          <label>
+            Название
+            <input
+              value={title}
+              onChange={e => setTitle(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && addTask()}
+              placeholder="Например, покормить кота"
+            />
+          </label>
+
+          <div className="field">
+            <span>Длительность</span>
+            <div className="wheels">
+              <Wheel value={hh} options={HOURS} onChange={setHh} label="ч" />
+              <Wheel value={mm} options={MINUTES} onChange={setMm} label="мин" />
             </div>
-          ))}
+          </div>
 
-          {scheduled.map(task => (
-            <div
-              key={task.id}
-              className={`task scheduled ${task.color} ${task.done ? 'done' : ''} ${task.minutes < 40 ? 'short' : ''}`}
-              style={{ top: task.start, height: task.minutes }}
-              draggable
-              onDragStart={e => {
-                if (resizingRef.current) {
-                  e.preventDefault()
-                  return
-                }
-                const rect = e.currentTarget.getBoundingClientRect()
-                const offset = e.clientY - rect.top
-                e.dataTransfer.setData('text/plain', task.id)
-                e.dataTransfer.setData('offset', offset)
-              }}
-            >
-              <div className="resize-handle top" onMouseDown={e => startResize(e, task, 'top')} />
-
-              <span className="task-text">
-                {task.title} {formatTime(task.start)}–{formatTime(task.start + task.minutes)}
-              </span>
-              <span className="task-buttons">
-                <button onClick={() => toggleDone(task.id)}>✓</button>
-                <button onClick={() => deleteTask(task.id)}>✕</button>
-              </span>
-
-              <div className="resize-handle bottom" onMouseDown={e => startResize(e, task, 'bottom')} />
+          <div className="field">
+            <span>Важность</span>
+            <div className="colors">
+              <button
+                className={color === 'red' ? 'pick red active' : 'pick red'}
+                onClick={() => setColor('red')}
+              >
+                Важно
+              </button>
+              <button
+                className={color === 'yellow' ? 'pick yellow active' : 'pick yellow'}
+                onClick={() => setColor('yellow')}
+              >
+                Средне
+              </button>
+              <button
+                className={color === 'green' ? 'pick green active' : 'pick green'}
+                onClick={() => setColor('green')}
+              >
+                Не спешить
+              </button>
             </div>
-          ))}
-        </div>
+          </div>
 
-        <div className="queue-col">
+          <div className="actions">
+            <button className="primary" onClick={addTask}>Добавить</button>
+            <button className="secondary" onClick={clearForm}>Очистить</button>
+          </div>
+        </aside>
+
+        <main className="panel board">
+          {message && <div className="toast">{message}</div>}
+
           <div
-            className="queue"
-            onDragOver={e => e.preventDefault()}
-            onDrop={handleDropToQueue}
+            className={zoneClass('timeline', 'timeline')}
+            ref={timelineRef}
+            {...zoneProps('timeline')}
+            onDrop={handleDropToTimeline}
           >
-            {queue.length === 0 && (
-              <p className="hint">Сюда попадают новые задачи. Можно вернуть сюда задачу со шкалы.</p>
-            )}
-            {queue.map(task => (
+            {hours.map(hour => (
+              <div key={hour} className="hour">
+                {hour}:00
+              </div>
+            ))}
+
+            {/* красная линия текущего времени */}
+            <div className="now-line" style={{ top: now }}>
+              <span>{formatTime(now)}</span>
+            </div>
+
+            {scheduled.map(task => (
               <div
                 key={task.id}
-                className={`task ${task.color}`}
+                className={`task scheduled ${task.color} ${task.done ? 'done' : ''} ${task.minutes < 40 ? 'short' : ''}`}
+                style={{ top: task.start, height: task.minutes }}
                 draggable
                 onDragStart={e => {
+                  if (resizingRef.current) {
+                    e.preventDefault()
+                    return
+                  }
+                  const rect = e.currentTarget.getBoundingClientRect()
+                  const offset = e.clientY - rect.top
                   e.dataTransfer.setData('text/plain', task.id)
-                  e.dataTransfer.setData('offset', 0)
-                  e.dataTransfer.setDragImage(e.currentTarget, 0, 0)
+                  e.dataTransfer.setData('offset', offset)
+                  startDrag()
                 }}
+                onDragEnd={endDrag}
               >
-                {task.title} ({task.minutes} мин)
+                <div className="resize-handle top" onMouseDown={e => startResize(e, task, 'top')} />
+
+                <span className="task-text">
+                  {task.title} {formatTime(task.start)}–{formatTime(task.start + task.minutes)}
+                </span>
+                <span className="task-buttons">
+                  <button onClick={() => toggleDone(task.id)}>✓</button>
+                  <button onClick={() => deleteTask(task.id)}>✕</button>
+                </span>
+
+                <div className="resize-handle bottom" onMouseDown={e => startResize(e, task, 'bottom')} />
               </div>
             ))}
           </div>
 
-          <div
-            className={overTrash ? 'trash over' : 'trash'}
-            onDragOver={e => e.preventDefault()}
-            onDragEnter={() => setOverTrash(true)}
-            onDragLeave={() => setOverTrash(false)}
-            onDrop={handleDropToTrash}
-          >
-            <span>🗑</span>
+          <div className="queue-col">
+            <div
+              className={zoneClass('queue', 'queue')}
+              {...zoneProps('queue')}
+              onDrop={handleDropToQueue}
+            >
+              {queue.length === 0 && (
+                <p className="hint">Сюда попадают новые задачи. Можно вернуть сюда задачу со шкалы.</p>
+              )}
+              {queue.map(task => (
+                <div
+                  key={task.id}
+                  className={`task ${task.color}`}
+                  draggable
+                  onDragStart={e => {
+                    e.dataTransfer.setData('text/plain', task.id)
+                    e.dataTransfer.setData('offset', 0)
+                    e.dataTransfer.setDragImage(e.currentTarget, 0, 0)
+                    startDrag()
+                  }}
+                  onDragEnd={endDrag}
+                >
+                  {task.title} ({formatDuration(task.minutes)})
+                </div>
+              ))}
+            </div>
+
+            <div
+              className={zoneClass('trash', 'trash')}
+              {...zoneProps('trash')}
+              onDrop={handleDropToTrash}
+            >
+              <span>🗑</span>
+            </div>
           </div>
-        </div>
-      </main>
+        </main>
+      </div>
     </div>
   )
 }
