@@ -173,12 +173,22 @@
   align-items: flex-start;
   gap: 8px;
   font-size: 13px;
+  user-select: none;
+}
+
+.scheduled .task-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .task-buttons {
   display: flex;
   gap: 4px;
   flex-shrink: 0;
+  position: relative;
+  z-index: 1;
 }
 
 .task-buttons button {
@@ -191,6 +201,58 @@
   text-decoration: line-through;
   opacity: 0.6;
 }
+
+/* короткие задачи: одна строка, кнопки при наведении */
+.scheduled.short {
+  padding: 0 8px;
+  align-items: center;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.scheduled.short .task-buttons {
+  display: none;
+}
+
+.scheduled.short:hover .task-buttons {
+  display: flex;
+}
+
+.scheduled.short .task-buttons button {
+  padding: 0 5px;
+  font-size: 10px;
+  line-height: 12px;
+}
+
+/* ручки растягивания */
+.resize-handle {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 7px;
+  cursor: ns-resize;
+}
+
+.resize-handle.top { top: 0; }
+.resize-handle.bottom { bottom: 0; }
+
+.resize-handle::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: 28px;
+  height: 2px;
+  transform: translateX(-50%);
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.resize-handle.top::after { top: 2px; }
+.resize-handle.bottom::after { bottom: 2px; }
+
+.scheduled.short .resize-handle { height: 4px; }
+.scheduled.short .resize-handle.top::after { top: 1px; }
+.scheduled.short .resize-handle.bottom::after { bottom: 1px; }
 
 /* ===== Очередь и корзина ===== */
 .queue-col {

@@ -12,6 +12,18 @@ const loadTasks = () => {
 const formatTime = m =>
   `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 
+// округление до 5 минут
+const snap = m => Math.round(m / 5) * 5
+
+// пересекается ли интервал [start, end] с другой задачей на шкале
+const overlaps = (list, id, start, end) =>
+  list.some(other =>
+    other.id !== id &&
+    other.start !== null &&
+    start < other.start + other.minutes &&
+    end > other.start
+  )
+
 function App() {
   const [tasks, setTasks] = useState(loadTasks)
 
@@ -23,6 +35,7 @@ function App() {
   const [overTrash, setOverTrash] = useState(false)
 
   const timelineRef = useRef(null)
+  const resizingRef = useRef(false)
 
   // сохраняем задачи при каждом изменении
   useEffect(() => {
@@ -75,6 +88,45 @@ function App() {
     ))
   }
 
+  // растягивание задачи за верхний или нижний край
+  const startResize = (e, task, edge) => {
+    e.preventDefault()
+    e.stopPropagation()
+    resizingRef.current = true
+
+    const startY = e.clientY
+    const origStart = task.start
+    const origEnd = task.start + task.minutes
+
+    const onMove = ev => {
+      const delta = ev.clientY - startY
+      let newStart = origStart
+      let newEnd = origEnd
+
+      if (edge === 'top') {
+        newStart = Math.max(0, Math.min(snap(origStart + delta), origEnd - 5))
+      } else {
+        newEnd = Math.min(1440, Math.max(snap(origEnd + delta), origStart + 5))
+      }
+
+      setTasks(prev => {
+        if (overlaps(prev, task.id, newStart, newEnd)) return prev
+        return prev.map(t =>
+          t.id === task.id ? { ...t, start: newStart, minutes: newEnd - newStart } : t
+        )
+      })
+    }
+
+    const onUp = () => {
+      resizingRef.current = false
+      window.removeEventListener('mousemove', onMove)
+      window.removeEventListener('mouseup', onUp)
+    }
+
+    window.addEventListener('mousemove', onMove)
+    window.addEventListener('mouseup', onUp)
+  }
+
   // сброс на шкалу
   const handleDropToTimeline = e => {
     const id = Number(e.dataTransfer.getData('text/plain'))
@@ -85,18 +137,10 @@ function App() {
     const rect = e.currentTarget.getBoundingClientRect()
     const y = e.clientY - rect.top + e.currentTarget.scrollTop - offset
 
-    const start = Math.max(0, Math.min(Math.round(y), 1440 - task.minutes))
+    const start = Math.max(0, Math.min(snap(y), 1440 - task.minutes))
     const end = start + task.minutes
 
-    // проверка наложения: пересекается ли с другой задачей на шкале
-    const isBusy = tasks.some(other =>
-      other.id !== id &&
-      other.start !== null &&
-      start < other.start + other.minutes &&
-      end > other.start
-    )
-
-    if (isBusy) {
+    if (overlaps(tasks, id, start, end)) {
       showMessage('Это время уже занято')
       return
     }
@@ -199,16 +243,22 @@ function App() {
           {scheduled.map(task => (
             <div
               key={task.id}
-              className={`task scheduled ${task.color} ${task.done ? 'done' : ''}`}
+              className={`task scheduled ${task.color} ${task.done ? 'done' : ''} ${task.minutes < 40 ? 'short' : ''}`}
               style={{ top: task.start, height: task.minutes }}
               draggable
               onDragStart={e => {
+                if (resizingRef.current) {
+                  e.preventDefault()
+                  return
+                }
                 const rect = e.currentTarget.getBoundingClientRect()
                 const offset = e.clientY - rect.top
                 e.dataTransfer.setData('text/plain', task.id)
                 e.dataTransfer.setData('offset', offset)
               }}
             >
+              <div className="resize-handle top" onMouseDown={e => startResize(e, task, 'top')} />
+
               <span className="task-text">
                 {task.title} {formatTime(task.start)}–{formatTime(task.start + task.minutes)}
               </span>
@@ -216,6 +266,8 @@ function App() {
                 <button onClick={() => toggleDone(task.id)}>✓</button>
                 <button onClick={() => deleteTask(task.id)}>✕</button>
               </span>
+
+              <div className="resize-handle bottom" onMouseDown={e => startResize(e, task, 'bottom')} />
             </div>
           ))}
         </div>
