@@ -99,6 +99,65 @@
   background: #d1d5db;
 }
 
+/* ===== Колесо времени ===== */
+.wheels {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  padding: 8px;
+  border-radius: 12px;
+  background: #f9fafb;
+}
+
+.wheel-col {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wheel {
+  width: 70px;
+  height: 108px;            /* 3 строки по 36px */
+  padding: 36px 0;          /* чтобы первый и последний элемент могли встать по центру */
+  box-sizing: border-box;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  border-radius: 10px;
+  outline: none;
+  background: #fff;
+}
+
+.wheel::-webkit-scrollbar {
+  display: none;
+}
+
+.wheel:focus-visible {
+  box-shadow: 0 0 0 2px #6366f1;
+}
+
+.wheel-item {
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  scroll-snap-align: center;
+  font-size: 20px;
+  color: #9ca3af;
+  cursor: pointer;
+  user-select: none;
+}
+
+.wheel-item.selected {
+  color: #1f2937;
+  font-weight: 600;
+}
+
+.wheel-label {
+  font-size: 14px;
+  color: #6b7280;
+}
+
 /* ===== Правая часть ===== */
 .board {
   flex: 3;

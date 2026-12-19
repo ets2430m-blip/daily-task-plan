@@ -1,6 +1,12 @@
 import { useState, useEffect, useRef } from 'react'
 import './App.css'
 
+const ITEM_H = 36
+const HOURS = Array.from({ length: 13 }, (_, i) => i)        // 0..12
+const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5)  // 0, 5, ... 55
+
+const pad = n => String(n).padStart(2, '0')
+
 const loadTasks = () => {
   try {
     return JSON.parse(localStorage.getItem('tasks')) || []
@@ -9,8 +15,7 @@ const loadTasks = () => {
   }
 }
 
-const formatTime = m =>
-  `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+const formatTime = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`
 
 // округление до 5 минут
 const snap = m => Math.round(m / 5) * 5
@@ -24,11 +29,77 @@ const overlaps = (list, id, start, end) =>
     end > other.start
   )
 
+// колесо выбора: прокрутка, стрелки, ввод цифр
+function Wheel({ value, options, onChange, label }) {
+  const ref = useRef(null)
+  const buffer = useRef('')
+  const timer = useRef(null)
+
+  // если значение изменилось снаружи (например, «Очистить»), докручиваем колесо
+  useEffect(() => {
+    const target = options.indexOf(value) * ITEM_H
+    if (Math.abs(ref.current.scrollTop - target) >= ITEM_H / 2) {
+      ref.current.scrollTop = target
+    }
+  }, [value, options])
+
+  const handleScroll = () => {
+    const index = Math.round(ref.current.scrollTop / ITEM_H)
+    const next = options[Math.max(0, Math.min(index, options.length - 1))]
+    if (next !== value) onChange(next)
+  }
+
+  const handleKeyDown = e => {
+    const index = options.indexOf(value)
+
+    if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      onChange(options[Math.max(0, index - 1)])
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      onChange(options[Math.min(options.length - 1, index + 1)])
+    } else if (/^\d$/.test(e.key)) {
+      // накапливаем набранные цифры, буфер сбрасывается через 0,8 секунды
+      clearTimeout(timer.current)
+      let typed = buffer.current + e.key
+      if (!options.includes(Number(typed))) typed = e.key
+      buffer.current = typed
+      timer.current = setTimeout(() => { buffer.current = '' }, 800)
+
+      if (options.includes(Number(typed))) onChange(Number(typed))
+    }
+  }
+
+  return (
+    <div className="wheel-col">
+      <div
+        className="wheel"
+        ref={ref}
+        tabIndex={0}
+        onScroll={handleScroll}
+        onKeyDown={handleKeyDown}
+      >
+        {options.map(option => (
+          <div
+            key={option}
+            className={option === value ? 'wheel-item selected' : 'wheel-item'}
+            onClick={() => onChange(option)}
+          >
+            {pad(option)}
+          </div>
+        ))}
+      </div>
+      <span className="wheel-label">{label}</span>
+    </div>
+  )
+}
+
 function App() {
   const [tasks, setTasks] = useState(loadTasks)
 
   const [title, setTitle] = useState('')
-  const [minutes, setMinutes] = useState('')
+  const [hh, setHh] = useState(0)
+  const [mm, setMm] = useState(30)
   const [color, setColor] = useState('')
 
   const [message, setMessage] = useState('')
@@ -54,12 +125,13 @@ function App() {
 
   const clearForm = () => {
     setTitle('')
-    setMinutes('')
+    setHh(0)
+    setMm(30)
     setColor('')
   }
 
   const addTask = () => {
-    const duration = Number(minutes)
+    const duration = hh * 60 + mm
 
     if (title.trim() === '') return
     if (duration <= 0) return
@@ -184,16 +256,13 @@ function App() {
           />
         </label>
 
-        <label>
-          Сколько минут
-          <input
-            type="number"
-            min="1"
-            value={minutes}
-            onChange={e => setMinutes(e.target.value)}
-            placeholder="30"
-          />
-        </label>
+        <div className="field">
+          <span>Длительность</span>
+          <div className="wheels">
+            <Wheel value={hh} options={HOURS} onChange={setHh} label="ч" />
+            <Wheel value={mm} options={MINUTES} onChange={setMm} label="мин" />
+          </div>
+        </div>
 
         <div className="field">
           <span>Важность</span>
