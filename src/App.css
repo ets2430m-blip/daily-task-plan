@@ -550,3 +550,65 @@
     transform: scale(1);
   }
 }
+
+/* ===== Навигация по дням ===== */
+.topbar {
+  flex-wrap: wrap;
+}
+
+.day-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.day-nav button {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 16px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.day-nav button:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+.day-nav button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.day-nav .today-btn {
+  font-size: 13px;
+}
+
+.day-label {
+  min-width: 190px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+/* ===== Редактирование названия ===== */
+.title-edit {
+  width: 9em;
+  padding: 1px 4px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.title-edit:focus {
+  outline: none;
+}
