@@ -1,17 +1,39 @@
-# React + Vite
+# Планировщик дня
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Планировщик задач на день с перетаскиванием по шкале времени.
 
-Currently, two official plugins are available:
+**[Открыть приложение](https://daily-task-plan.vercel.app)**
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+![Светлая тема](screenshots/light.png)
+![Тёмная тема](screenshots/dark.png)
 
-## React Compiler
+## Возможности
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- Создание задач: название, длительность (колесо выбора), важность по цвету
+- Перетаскивание задач на шкалу по 24 часам с точностью до 5 минут
+- Растягивание и сужение задачи за верхний и нижний край
+- Защита от наложения задач друг на друга
+- Возврат задачи в очередь и удаление через корзину
+- Отметка выполненных, переименование двойным кликом
+- Линия текущего времени
+- Навигация по дням, у каждого дня свои задачи
+- Сводка: сколько запланировано и сколько выполнено
+- Светлая и тёмная тема
+- Данные сохраняются в localStorage
 
-## Expanding the Oxlint configuration
+## Технологии
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
-# daily-task-plan
+React, Vite, JavaScript, CSS (переменные и анимации), HTML Drag and Drop API
+
+## Запуск локально
+
+```bash
+npm install
+npm run dev
+```
+
+## Структура
+
+- `src/components`: Timeline, Queue, TaskForm, Wheel, Topbar, TaskTitle
+- `src/hooks/useDrag.js`: логика подсветки зон при перетаскивании
+- `src/utils.js`: чистые функции для времени, дат и проверки наложений
