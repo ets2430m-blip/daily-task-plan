@@ -23,13 +23,16 @@
 
 ## Технологии
 
-React, Vite, JavaScript, CSS (переменные и анимации), HTML Drag and Drop API
+React, Vite, JavaScript, CSS (переменные и анимации), HTML Drag and Drop API, Vitest
 
 ## Запуск локально
 
 ```bash
 npm install
 npm run dev
+```
+```bash
+npm test
 ```
 
 ## Структура
