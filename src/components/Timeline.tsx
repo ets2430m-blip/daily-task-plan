@@ -1,17 +1,32 @@
 import { useState, useEffect, useRef } from 'react'
+import type { DragEvent, MouseEvent as ReactMouseEvent } from 'react'
 import TaskTitle from './TaskTitle'
 import { formatTime, getNow, snap, overlaps } from '../utils'
+import type { Task, SetTasks } from '../types'
+import type { DragApi } from '../hooks/useDrag'
 
 const HOURS_LIST = Array.from({ length: 24 }, (_, i) => i)
+
+type TimelineProps = {
+  date: string
+  isToday: boolean
+  scheduled: Task[]
+  setTasks: SetTasks
+  drag: DragApi
+  onDrop: (e: DragEvent<HTMLDivElement>) => void
+  onToggle: (id: number) => void
+  onDelete: (id: number) => void
+  onRename: (id: number, title: string) => void
+}
 
 function Timeline({
   date, isToday, scheduled, setTasks, drag,
   onDrop, onToggle, onDelete, onRename
-}) {
+}: TimelineProps) {
   const { startDrag, endDrag, zoneProps, zoneClass } = drag
 
   const [now, setNow] = useState(getNow)
-  const ref = useRef(null)
+  const ref = useRef<HTMLDivElement>(null)
   const resizingRef = useRef(false)
 
   // красная линия: обновляем текущее время каждые 30 секунд
@@ -22,11 +37,19 @@ function Timeline({
 
   // при смене дня: сегодня прокручиваем к текущему времени, иначе на 8:00
   useEffect(() => {
-    ref.current.scrollTop = isToday ? Math.max(0, getNow() - 120) : 8 * 60
+    if (ref.current) {
+      ref.current.scrollTop = isToday ? Math.max(0, getNow() - 120) : 8 * 60
+    }
   }, [date, isToday])
 
   // растягивание задачи за верхний или нижний край
-  const startResize = (e, task, edge) => {
+  const startResize = (
+    e: ReactMouseEvent<HTMLDivElement>,
+    task: Task,
+    edge: 'top' | 'bottom'
+  ) => {
+    if (task.start === null) return
+
     e.preventDefault()
     e.stopPropagation()
     resizingRef.current = true
@@ -35,7 +58,7 @@ function Timeline({
     const origStart = task.start
     const origEnd = task.start + task.minutes
 
-    const onMove = ev => {
+    const onMove = (ev: MouseEvent) => {
       const delta = ev.clientY - startY
       let newStart = origStart
       let newEnd = origEnd
@@ -84,39 +107,45 @@ function Timeline({
         </div>
       )}
 
-      {scheduled.map(task => (
-        <div
-          key={task.id}
-          className={`task scheduled ${task.color} ${task.done ? 'done' : ''} ${task.minutes < 40 ? 'short' : ''}`}
-          style={{ top: task.start, height: task.minutes }}
-          draggable
-          onDragStart={e => {
-            if (resizingRef.current) {
-              e.preventDefault()
-              return
-            }
-            const rect = e.currentTarget.getBoundingClientRect()
-            const offset = e.clientY - rect.top
-            e.dataTransfer.setData('text/plain', task.id)
-            e.dataTransfer.setData('offset', offset)
-            startDrag()
-          }}
-          onDragEnd={endDrag}
-        >
-          <div className="resize-handle top" onMouseDown={e => startResize(e, task, 'top')} />
+      {scheduled.map(task => {
+        // на шкале start всегда число, но TypeScript этого не знает
+        if (task.start === null) return null
+        const start = task.start
 
-          <span className="task-text">
-            <TaskTitle title={task.title} onSave={text => onRename(task.id, text)} />
-            {' '}{formatTime(task.start)}–{formatTime(task.start + task.minutes)}
-          </span>
-          <span className="task-buttons">
-            <button onClick={() => onToggle(task.id)}>✓</button>
-            <button onClick={() => onDelete(task.id)}>✕</button>
-          </span>
+        return (
+          <div
+            key={task.id}
+            className={`task scheduled ${task.color} ${task.done ? 'done' : ''} ${task.minutes < 40 ? 'short' : ''}`}
+            style={{ top: start, height: task.minutes }}
+            draggable
+            onDragStart={e => {
+              if (resizingRef.current) {
+                e.preventDefault()
+                return
+              }
+              const rect = e.currentTarget.getBoundingClientRect()
+              const offset = e.clientY - rect.top
+              e.dataTransfer.setData('text/plain', String(task.id))
+              e.dataTransfer.setData('offset', String(offset))
+              startDrag()
+            }}
+            onDragEnd={endDrag}
+          >
+            <div className="resize-handle top" onMouseDown={e => startResize(e, task, 'top')} />
 
-          <div className="resize-handle bottom" onMouseDown={e => startResize(e, task, 'bottom')} />
-        </div>
-      ))}
+            <span className="task-text">
+              <TaskTitle title={task.title} onSave={text => onRename(task.id, text)} />
+              {' '}{formatTime(start)}–{formatTime(start + task.minutes)}
+            </span>
+            <span className="task-buttons">
+              <button onClick={() => onToggle(task.id)}>✓</button>
+              <button onClick={() => onDelete(task.id)}>✕</button>
+            </span>
+
+            <div className="resize-handle bottom" onMouseDown={e => startResize(e, task, 'bottom')} />
+          </div>
+        )
+      })}
     </div>
   )
 }

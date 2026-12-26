@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import type { DragEvent } from 'react'
 import './App.css'
 
 import Topbar from './components/Topbar'
@@ -7,21 +8,21 @@ import Timeline from './components/Timeline'
 import Queue from './components/Queue'
 import { useDrag } from './hooks/useDrag'
 import { loadDays, loadTheme, todayKey, shiftDay, snap, overlaps } from './utils'
+import type { Days, Theme, Task, NewTask, SetTasks } from './types'
 
 function App() {
-  const [days, setDays] = useState(loadDays)
+  const [days, setDays] = useState<Days>(loadDays)
   const [date, setDate] = useState(todayKey)
-  const [theme, setTheme] = useState(loadTheme)
+  const [theme, setTheme] = useState<Theme>(loadTheme)
   const [message, setMessage] = useState('')
 
   const drag = useDrag()
 
   // задачи выбранного дня
-  const tasks = days[date] || []
+  const tasks: Task[] = days[date] || []
 
-  // setTasks работает как раньше (и со значением, и с функцией),
-  // но под капотом обновляет только выбранный день
-  const setTasks = update =>
+  // обновляет только выбранный день
+  const setTasks: SetTasks = update =>
     setDays(prev => {
       const current = prev[date] || []
       const next = typeof update === 'function' ? update(current) : update
@@ -39,37 +40,37 @@ function App() {
     localStorage.setItem('theme', theme)
   }, [theme])
 
-  const showMessage = text => {
+  const showMessage = (text: string) => {
     setMessage(text)
     setTimeout(() => setMessage(''), 2000)
   }
 
   // ===== действия с задачами =====
-  const addTask = ({ title, minutes, color }) => {
+  const addTask = ({ title, minutes, color }: NewTask) => {
     setTasks(prev => [
       ...prev,
       { id: Date.now(), title, minutes, color, done: false, start: null }
     ])
   }
 
-  const deleteTask = id => {
+  const deleteTask = (id: number) => {
     setTasks(prev => prev.filter(task => task.id !== id))
   }
 
-  const toggleDone = id => {
+  const toggleDone = (id: number) => {
     setTasks(prev => prev.map(task =>
       task.id === id ? { ...task, done: !task.done } : task
     ))
   }
 
-  const renameTask = (id, title) => {
+  const renameTask = (id: number, title: string) => {
     setTasks(prev => prev.map(task =>
       task.id === id ? { ...task, title } : task
     ))
   }
 
   // ===== сброс задач =====
-  const handleDropToTimeline = e => {
+  const handleDropToTimeline = (e: DragEvent<HTMLDivElement>) => {
     drag.endDrag()
 
     const id = Number(e.dataTransfer.getData('text/plain'))
@@ -91,7 +92,7 @@ function App() {
     setTasks(prev => prev.map(t => (t.id === id ? { ...t, start } : t)))
   }
 
-  const handleDropToQueue = e => {
+  const handleDropToQueue = (e: DragEvent<HTMLDivElement>) => {
     drag.endDrag()
     const id = Number(e.dataTransfer.getData('text/plain'))
     setTasks(prev => prev.map(t =>
@@ -99,7 +100,7 @@ function App() {
     ))
   }
 
-  const handleDropToTrash = e => {
+  const handleDropToTrash = (e: DragEvent<HTMLDivElement>) => {
     drag.endDrag()
     deleteTask(Number(e.dataTransfer.getData('text/plain')))
   }

@@ -1,6 +1,12 @@
 import { useState, useRef } from 'react'
+import type { KeyboardEvent } from 'react'
 
-function TaskTitle({ title, onSave }) {
+type TaskTitleProps = {
+  title: string
+  onSave: (title: string) => void
+}
+
+function TaskTitle({ title, onSave }: TaskTitleProps) {
   const [editing, setEditing] = useState(false)
   const [value, setValue] = useState(title)
   const cancelled = useRef(false)
@@ -17,7 +23,7 @@ function TaskTitle({ title, onSave }) {
     setEditing(false)
   }
 
-  const handleKeyDown = e => {
+  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') save()
     if (e.key === 'Escape') {
       cancelled.current = true

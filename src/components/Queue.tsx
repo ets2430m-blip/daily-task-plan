@@ -1,7 +1,18 @@
+import type { DragEvent } from 'react'
 import TaskTitle from './TaskTitle'
 import { formatDuration } from '../utils'
+import type { Task } from '../types'
+import type { DragApi } from '../hooks/useDrag'
 
-function Queue({ queue, drag, onDropQueue, onDropTrash, onRename }) {
+type QueueProps = {
+  queue: Task[]
+  drag: DragApi
+  onDropQueue: (e: DragEvent<HTMLDivElement>) => void
+  onDropTrash: (e: DragEvent<HTMLDivElement>) => void
+  onRename: (id: number, title: string) => void
+}
+
+function Queue({ queue, drag, onDropQueue, onDropTrash, onRename }: QueueProps) {
   const { startDrag, endDrag, zoneProps, zoneClass } = drag
 
   return (
@@ -21,8 +32,8 @@ function Queue({ queue, drag, onDropQueue, onDropTrash, onRename }) {
             className={`task ${task.color}`}
             draggable
             onDragStart={e => {
-              e.dataTransfer.setData('text/plain', task.id)
-              e.dataTransfer.setData('offset', 0)
+              e.dataTransfer.setData('text/plain', String(task.id))
+              e.dataTransfer.setData('offset', '0')
               e.dataTransfer.setDragImage(e.currentTarget, 0, 0)
               startDrag()
             }}

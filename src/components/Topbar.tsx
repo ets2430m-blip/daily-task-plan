@@ -1,9 +1,23 @@
 import { formatDate, formatDuration } from '../utils'
+import type { Theme } from '../types'
+
+type TopbarProps = {
+  date: string
+  isToday: boolean
+  plannedMinutes: number
+  doneCount: number
+  total: number
+  theme: Theme
+  onPrev: () => void
+  onNext: () => void
+  onToday: () => void
+  onToggleTheme: () => void
+}
 
 function Topbar({
   date, isToday, plannedMinutes, doneCount, total,
   theme, onPrev, onNext, onToday, onToggleTheme
-}) {
+}: TopbarProps) {
   return (
     <header className="topbar">
       <h1>Планировщик дня</h1>

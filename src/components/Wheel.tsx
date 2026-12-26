@@ -1,29 +1,40 @@
 import { useEffect, useRef } from 'react'
+import type { KeyboardEvent } from 'react'
 import { pad } from '../utils'
 
 const ITEM_H = 36
 
-// колесо выбора: прокрутка, стрелки, ввод цифр
-function Wheel({ value, options, onChange, label }) {
-  const ref = useRef(null)
+type WheelProps = {
+  value: number
+  options: number[]
+  onChange: (value: number) => void
+  label: string
+}
+
+function Wheel({ value, options, onChange, label }: WheelProps) {
+  const ref = useRef<HTMLDivElement>(null)
   const buffer = useRef('')
-  const timer = useRef(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   // если значение изменилось снаружи (например, «Очистить»), докручиваем колесо
   useEffect(() => {
+    const el = ref.current
+    if (!el) return
     const target = options.indexOf(value) * ITEM_H
-    if (Math.abs(ref.current.scrollTop - target) >= ITEM_H / 2) {
-      ref.current.scrollTop = target
+    if (Math.abs(el.scrollTop - target) >= ITEM_H / 2) {
+      el.scrollTop = target
     }
   }, [value, options])
 
   const handleScroll = () => {
-    const index = Math.round(ref.current.scrollTop / ITEM_H)
+    const el = ref.current
+    if (!el) return
+    const index = Math.round(el.scrollTop / ITEM_H)
     const next = options[Math.max(0, Math.min(index, options.length - 1))]
     if (next !== value) onChange(next)
   }
 
-  const handleKeyDown = e => {
+  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const index = options.indexOf(value)
 
     if (e.key === 'ArrowUp') {

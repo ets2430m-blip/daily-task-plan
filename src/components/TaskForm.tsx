@@ -1,14 +1,25 @@
 import { useState } from 'react'
 import Wheel from './Wheel'
+import type { Color, NewTask } from '../types'
 
 const HOURS = Array.from({ length: 13 }, (_, i) => i)        // 0..12
 const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5)  // 0, 5, ... 55
 
-function TaskForm({ onAdd }) {
+const COLORS: { id: Color; name: string }[] = [
+  { id: 'red', name: 'Важно' },
+  { id: 'yellow', name: 'Средне' },
+  { id: 'green', name: 'Не спешить' }
+]
+
+type TaskFormProps = {
+  onAdd: (task: NewTask) => void
+}
+
+function TaskForm({ onAdd }: TaskFormProps) {
   const [title, setTitle] = useState('')
   const [hh, setHh] = useState(0)
   const [mm, setMm] = useState(30)
-  const [color, setColor] = useState('')
+  const [color, setColor] = useState<Color | ''>('')
 
   const clearForm = () => {
     setTitle('')
@@ -27,12 +38,6 @@ function TaskForm({ onAdd }) {
     onAdd({ title: title.trim(), minutes: duration, color })
     clearForm()
   }
-
-  const colors = [
-    { id: 'red', name: 'Важно' },
-    { id: 'yellow', name: 'Средне' },
-    { id: 'green', name: 'Не спешить' }
-  ]
 
   return (
     <aside className="panel form">
@@ -59,7 +64,7 @@ function TaskForm({ onAdd }) {
       <div className="field">
         <span>Важность</span>
         <div className="colors">
-          {colors.map(c => (
+          {COLORS.map(c => (
             <button
               key={c.id}
               className={color === c.id ? `pick ${c.id} active` : `pick ${c.id}`}
